@@ -8487,16 +8487,16 @@ function displayElementsOnMap(elements) {
                 const groupedType = groupedElement.TipoElemento || groupedElement.tipoElemento ||
                     groupedElement.Tipo || groupedElement.tipo || '';
                 popupHtml += `<div class="nearby-shared-element">`;
-                popupHtml += `<button class="nearby-shared-element-select" onclick="createIncidenceFromElement(${groupedIndex})">`;
                 popupHtml += `<strong>${escapeHtmlBasic(String(groupedId))}</strong>`;
                 popupHtml += `<span>${escapeHtmlBasic(String(groupedName))}</span>`;
                 if (groupedType) {
                     popupHtml += `<small>${escapeHtmlBasic(String(groupedType))}</small>`;
                 }
-                popupHtml += `</button>`;
+                popupHtml += `<button class="btn btn-primary" onclick="createIncidenceFromElement(${groupedIndex})">`;
+                popupHtml += `<i class="fas fa-exclamation-triangle"></i> Crear Incidencia</button>`;
                 if (groupedElement.hasOpenIncidencesForUser) {
-                    popupHtml += `<button class="btn btn-secondary nearby-shared-element-close" onclick="closeIncidenceFromElement(${groupedIndex})" title="Cerrar incidencia">`;
-                    popupHtml += `<i class="fas fa-check-circle"></i></button>`;
+                    popupHtml += `<button class="btn btn-secondary" onclick="closeIncidenceFromElement(${groupedIndex})">`;
+                    popupHtml += `<i class="fas fa-check-circle"></i> Cerrar incidencia</button>`;
                 }
                 popupHtml += `</div>`;
             });

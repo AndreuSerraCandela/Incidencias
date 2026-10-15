@@ -1526,47 +1526,28 @@ main {
 }
 
 .nearby-shared-element {
-    display: flex;
-    align-items: stretch;
-    gap: 5px;
-    margin-top: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e4e4e4;
 }
 
-.nearby-shared-element-select {
-    flex: 1;
-    min-width: 0;
-    padding: 7px 9px;
-    border: 1px solid #d5d5d5;
-    border-radius: 6px;
-    background: #fff;
-    color: #222;
-    text-align: left;
-    cursor: pointer;
-}
-
-.nearby-shared-element-select:hover,
-.nearby-shared-element-select:focus {
-    border-color: var(--malla-hover);
-    background: #f3faf4;
-}
-
-.nearby-shared-element-select span,
-.nearby-shared-element-select small {
+.nearby-shared-element span,
+.nearby-shared-element small {
     display: block;
     margin-top: 2px;
 }
 
-.nearby-shared-element-select span {
+.nearby-shared-element span {
     white-space: normal;
 }
 
-.nearby-shared-element-select small {
+.nearby-shared-element small {
     color: #666;
 }
 
-.nearby-shared-element-close {
-    width: 38px;
-    min-width: 38px;
+.nearby-shared-element .btn {
+    width: 100%;
+    margin-top: 6px;
     padding: 5px;
 }
 
