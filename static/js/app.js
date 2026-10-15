@@ -7710,6 +7710,7 @@ let userMarker = null; // Marcador del usuario (arrastrable)
 let nearbyRadiusCircle = null; // Círculo del radio de búsqueda
 let nearbyAccuracyCircle = null; // Círculo de precisión GPS
 let nearbyMarkers = []; // Marcadores de elementos cercanos
+let nearbyElementData = []; // Elementos por índice, aunque varios compartan marcador
 /** Estado de la búsqueda abierta en el modal (para ampliar radio sin reubicar) */
 let nearbySearchState = null;
 let nearbyExpandInFlight = false;
@@ -8319,9 +8320,25 @@ function displayElementsOnMap(elements) {
         nearbyMapInstance.removeLayer(marker);
     });
     nearbyMarkers = [];
+    nearbyElementData = elements;
+
+    // Los distintos soportes de una misma ubicación suelen tener exactamente
+    // las mismas coordenadas. Un único marcador permite elegirlos sin que
+    // queden ocultos unos debajo de otros.
+    const groupedElements = new Map();
+    elements.forEach((element, index) => {
+        const puntoX = parseFloat(element.PuntoX || element.puntoX || element.Punto_X || element.punto_x || 0);
+        const puntoY = parseFloat(element.PuntoY || element.puntoY || element.Punto_Y || element.punto_y || 0);
+        const key = Number.isFinite(puntoX) && Number.isFinite(puntoY) && puntoX !== 0 && puntoY !== 0
+            ? `${puntoX.toFixed(6)},${puntoY.toFixed(6)}`
+            : `invalid-${index}`;
+        if (!groupedElements.has(key)) groupedElements.set(key, []);
+        groupedElements.get(key).push({ element, index });
+    });
     
     // Añadir marcadores para cada elemento
-    elements.forEach((element, index) => {
+    groupedElements.forEach(group => {
+        const { element, index } = group[0];
         // Los campos se llaman PuntoY y PuntoX
         // IMPORTANTE: Verificar si están invertidos - probar ambas opciones
         let puntoX = parseFloat(element.PuntoX || element.puntoX || element.Punto_X || element.punto_x || 0);
@@ -8455,18 +8472,48 @@ function displayElementsOnMap(elements) {
             popupHtml += `<small>${elementDescription}</small><br>`;
         }
 
-        // Botón para crear incidencia
-        popupHtml += `<button class="btn btn-primary" onclick="createIncidenceFromElement(${index})" 
-                        style="margin-top: 10px; width: 100%; padding: 5px;">
-                    <i class="fas fa-exclamation-triangle"></i> Crear Incidencia
-                </button>`;
-
-        // Botón para cerrar incidencia (solo si hay incidencias abiertas para este usuario)
-        if (element.hasOpenIncidencesForUser) {
-            popupHtml += `<button class="btn btn-secondary" onclick="closeIncidenceFromElement(${index})"
-                            style="margin-top: 6px; width: 100%; padding: 5px;">
-                        <i class="fas fa-check-circle"></i> Cerrar incidencia
+        if (group.length > 1) {
+            popupHtml = `<div class="nearby-shared-elements">`;
+            popupHtml += `<b>${group.length} elementos en esta ubicación</b>`;
+            popupHtml += `<small class="nearby-shared-elements-hint">Elige el recurso:</small>`;
+            group.forEach(({ element: groupedElement, index: groupedIndex }) => {
+                const groupedId = groupedElement.NumeroRecurso || groupedElement.No_ ||
+                    groupedElement.numeroRecurso || groupedElement.no_ ||
+                    groupedElement.NumeroEmplazamiento || groupedElement['Nº Emplazamiento'] ||
+                    groupedElement.Codigo || groupedElement.codigo || 'N/A';
+                const groupedName = groupedElement.Name || groupedElement.name ||
+                    groupedElement.Descripcion || groupedElement.Descripción ||
+                    groupedElement.descripcion || groupedElement.descripción || groupedId;
+                const groupedType = groupedElement.TipoElemento || groupedElement.tipoElemento ||
+                    groupedElement.Tipo || groupedElement.tipo || '';
+                popupHtml += `<div class="nearby-shared-element">`;
+                popupHtml += `<button class="nearby-shared-element-select" onclick="createIncidenceFromElement(${groupedIndex})">`;
+                popupHtml += `<strong>${escapeHtmlBasic(String(groupedId))}</strong>`;
+                popupHtml += `<span>${escapeHtmlBasic(String(groupedName))}</span>`;
+                if (groupedType) {
+                    popupHtml += `<small>${escapeHtmlBasic(String(groupedType))}</small>`;
+                }
+                popupHtml += `</button>`;
+                if (groupedElement.hasOpenIncidencesForUser) {
+                    popupHtml += `<button class="btn btn-secondary nearby-shared-element-close" onclick="closeIncidenceFromElement(${groupedIndex})" title="Cerrar incidencia">`;
+                    popupHtml += `<i class="fas fa-check-circle"></i></button>`;
+                }
+                popupHtml += `</div>`;
+            });
+        } else {
+            // Botón para crear incidencia
+            popupHtml += `<button class="btn btn-primary" onclick="createIncidenceFromElement(${index})"
+                            style="margin-top: 10px; width: 100%; padding: 5px;">
+                        <i class="fas fa-exclamation-triangle"></i> Crear Incidencia
                     </button>`;
+
+            // Botón para cerrar incidencia (solo si hay incidencias abiertas para este usuario)
+            if (element.hasOpenIncidencesForUser) {
+                popupHtml += `<button class="btn btn-secondary" onclick="closeIncidenceFromElement(${index})"
+                                style="margin-top: 6px; width: 100%; padding: 5px;">
+                            <i class="fas fa-check-circle"></i> Cerrar incidencia
+                        </button>`;
+            }
         }
 
         popupHtml += `</div>`;
@@ -8492,14 +8539,11 @@ function displayElementsOnMap(elements) {
 // Crear incidencia desde un elemento del mapa
 async function createIncidenceFromElement(elementIndex) {
     try {
-        const marker = nearbyMarkers[elementIndex];
-        
-        if (!marker || !marker.elementData) {
+        const element = nearbyElementData[elementIndex];
+        if (!element) {
             showStatus('Error: No se encontró el elemento seleccionado', 'error');
             return;
         }
-        
-        const element = marker.elementData;
         console.log('📝 Creando incidencia desde elemento:', element);
 
         // Guardar antes de cerrar el modal: closeNearbyElementsModal limpia pendingAssignedLocalPhotoId
@@ -8588,12 +8632,11 @@ async function sendEnProgresoAndOpenCloseCamera(inc, resource, options = {}) {
 // Cerrar incidencia desde un elemento del mapa: enviar EnProgreso (sin foto), luego abrir cámara y enviar Cerrada con foto
 async function closeIncidenceFromElement(elementIndex) {
     try {
-        const marker = nearbyMarkers[elementIndex];
-        if (!marker || !marker.elementData) {
+        const element = nearbyElementData[elementIndex];
+        if (!element) {
             showStatus('Error: No se encontró el elemento seleccionado', 'error');
             return;
         }
-        const element = marker.elementData;
 
         const isMobiliario = element.Tipo === 'Mobiliario' || element.tipo === 'Mobiliario' ||
             element.NombreVista === 'MobiliarioGis' || element.nombreVista === 'MobiliarioGis';
@@ -8777,6 +8820,7 @@ function closeNearbyElementsModal(options = {}) {
     }
     
     nearbyMarkers = [];
+    nearbyElementData = [];
     userMarker = null;
     nearbyRadiusCircle = null;
     nearbyAccuracyCircle = null;
