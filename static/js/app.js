@@ -2574,7 +2574,8 @@ function closeIncidenceDescription(p) {
     if (d) return d;
     const o = String(p.observation || '').trim();
     if (o) return o;
-    return '';
+    const doc = String(p.documentNo || '').trim();
+    return doc ? `Cierre incidencia ${doc}` : 'Cierre de incidencia';
 }
 
 function closeIncidenceObservation(p) {
@@ -2627,7 +2628,7 @@ async function submitCloseIncidenceWithPhotos(photosToSend) {
         showStatus('Poniendo incidencia en progreso...', 'info');
         try {
             await postIncidenceApi({
-                state: 'EnProgreso',
+                state: 'EN_PROCESO',
                 ...baseFields,
                 image: [],
                 audio: []

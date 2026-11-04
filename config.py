@@ -149,7 +149,9 @@ INCIDENCE_SUBTYPES_CONFIG = {
 INCIDENCE_SUBTYPE_MAPPING = {
     'Mantenimiento': 'MANTENIMIENTO',
     'Limpieza': 'LIMPIEZA',
-    'Electrico': 'ELECTRICO',
+    # BC (Codeunit 80110) solo reconoce ELECTRICA. ELECTRICO no entra en el case
+    # y, en incidencias EMT, el subtipo se queda en el valor por defecto Limpieza.
+    'Electrico': 'ELECTRICA',
     'Poda': 'PODA',
     'Tip': 'TIP',
     'Otras': 'OTRAS',
@@ -304,8 +306,16 @@ def normalize_incidence_subtype_input(raw):
     ui_list = get_incidence_subtypes()
     if s in ui_list:
         return s
-    reverse = {v: k for k, v in INCIDENCE_SUBTYPE_MAPPING.items()}
-    if s in reverse:
-        return reverse[s]
+    reverse = {v.upper(): k for k, v in INCIDENCE_SUBTYPE_MAPPING.items()}
+    folded = (
+        s.upper()
+        .replace('Á', 'A').replace('É', 'E').replace('Í', 'I')
+        .replace('Ó', 'O').replace('Ú', 'U')
+    )
+    if folded in reverse:
+        return reverse[folded]
+    # BC guarda el enum como Electrica; antes también se enviaba ELECTRICO.
+    if folded in ('ELECTRICO', 'ELECTRICA'):
+        return 'Electrico'
     return None
 

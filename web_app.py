@@ -638,6 +638,18 @@ def send_incidence_to_server_with_session(incidence_payload, gtask_auth):
         
         # Validar payload mínimo
         required_fields = ['state', 'incidenceType', 'incidenceSubType', 'description']
+        state_in = str(incidence_payload.get('state') or '').strip()
+        closing = state_in.lower() in ('cerrada', 'enprogreso', 'en_proceso', 'in_progress')
+        if closing and not str(incidence_payload.get('description') or '').strip():
+            doc_no = str(
+                incidence_payload.get('documentNo')
+                or incidence_payload.get('bcDocumentNo')
+                or ''
+            ).strip()
+            incidence_payload['description'] = (
+                str(incidence_payload.get('observation') or '').strip()
+                or (f'Cierre incidencia {doc_no}' if doc_no else 'Cierre de incidencia')
+            )
         missing = [f for f in required_fields if f not in incidence_payload or incidence_payload.get(f) in (None, '')]
         if missing:
             return {
@@ -2337,39 +2349,78 @@ def get_resources_with_open_incidences_for_user(resource_ids, gtask_user_id):
         return resources_with_incidences
 
 
+def _incidence_type_from_bc(raw):
+    """Tipo de ListaIncidencias al valor que usa la pantalla y el alta en BC."""
+    from config import get_incidence_types
+
+    text = str(raw or "").strip()
+    if not text:
+        return "Mobiliario Urbano"
+    known = get_incidence_types()
+    if text in known:
+        return text
+    folded = (
+        text.upper()
+        .replace("Á", "A").replace("É", "E").replace("Í", "I")
+        .replace("Ó", "O").replace("Ú", "U")
+    )
+    aliases = {
+        "EMT": "EMT",
+        "INCIDENCIAS EMT": "EMT",
+        "VALLAS": "Vallas",
+        "SOPORTES": "Vallas",
+        "INCIDENCIAS SOPORTES": "Vallas",
+        "MTO": "Mobiliario Urbano",
+        "MOBILIARIO URBANO": "Mobiliario Urbano",
+        "INCIDENCIAS MOBILIARIO URBANO": "Mobiliario Urbano",
+    }
+    mapped = aliases.get(folded)
+    if mapped in known:
+        return mapped
+    return text
+
+
 def _map_lista_incidencia_row_to_open_api(inc):
     """Mapea una fila OData de ListaIncidencias al JSON que usa el frontend para cerrar."""
     from config import normalize_incidence_subtype_input, get_default_incidence_subtype
 
-    subtipo = (
-        inc.get("SubtipoIncidencia")
-        or inc.get("subtipoIncidencia")
-        or inc.get("IncidenceSubType")
-        or inc.get("Subtipo")
-        or inc.get("subtipo")
-        or ""
+    sub_str = _lista_incidencia_pick_str(
+        inc,
+        (
+            "SubTipo_Incidencia", "Subtipo_Incidencia", "SUBTIPO_INCIDENCIA",
+            "SubtipoIncidencia", "subtipoIncidencia", "IncidenceSubType",
+            "Subtipo", "subtipo",
+        ),
     )
-    sub_str = str(subtipo).strip() if subtipo else ""
     sub_ui = normalize_incidence_subtype_input(sub_str)
     if not sub_ui:
         sub_ui = get_default_incidence_subtype()
     recurso = str(inc.get("Recurso") or "").strip()
     doc_no = _bc_document_no_from_lista_row(inc)
+    tipo = _lista_incidencia_pick_str(
+        inc,
+        (
+            "Tipo_Incidencia", "TipoIncidencia", "tipoIncidencia",
+            "IncidenceType", "Tipo", "tipo",
+        ),
+    )
     return {
         "documentNo": doc_no,
         "resource": recurso,
-        "description": (
-            inc.get("Descripcion") or inc.get("descripcion") or inc.get("Description") or ""
+        "description": _lista_incidencia_pick_str(
+            inc,
+            (
+                "Descripción", "Descripcion", "descripcion", "Description",
+                "DESCRIPCION",
+            ),
         ),
-        "incidenceType": (
-            inc.get("TipoIncidencia")
-            or inc.get("tipoIncidencia")
-            or inc.get("IncidenceType")
-            or "EMT"
-        ),
+        "incidenceType": _incidence_type_from_bc(tipo),
         "incidenceSubType": sub_ui,
-        "observation": (
-            inc.get("Observacion") or inc.get("observacion") or inc.get("Observation") or ""
+        "observation": _lista_incidencia_pick_str(
+            inc,
+            (
+                "Observación", "Observacion", "observacion", "Observation",
+            ),
         ),
     }
 
@@ -2599,7 +2650,9 @@ def get_incidence_for_user_by_document_no(document_no, gtask_user_id):
                 continue
 
             subtipo = (
-                inc.get("SubtipoIncidencia")
+                inc.get("SubTipo_Incidencia")
+                or inc.get("Subtipo_Incidencia")
+                or inc.get("SubtipoIncidencia")
                 or inc.get("subtipoIncidencia")
                 or inc.get("IncidenceSubType")
                 or inc.get("Subtipo")
