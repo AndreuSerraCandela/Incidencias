@@ -1509,6 +1509,28 @@ main {
     color: #0d6efd;
     text-decoration: none;
 }
+.chip-dosier-origen-wrap {
+    margin: 0.35rem 0 0.65rem;
+}
+
+.chip-dosier-origen {
+    display: inline-block;
+    background: #e8f4fd;
+    color: #003366;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    vertical-align: middle;
+}
+
+.chip-dosier-origen-link {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-left: 0.35rem;
+    color: #0066cc;
+}
+
 .assigned-incidence-maps-link:hover {
     text-decoration: underline;
 }

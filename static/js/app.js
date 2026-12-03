@@ -362,6 +362,20 @@ function buildGoogleMapsUrlFromPuntoXY(pxRaw, pyRaw) {
     return url;
 }
 
+function dosierOrigenChipHtml(incidence) {
+    const codigo = String(incidence.dosierOrigen || incidence.dosier_origen || '').trim();
+    if (!codigo) return '';
+    const url = (incidence.urlDosiers || incidence.url_dosiers || '').trim()
+        || (`https://dosiers.malla.es/?codigo=${encodeURIComponent(codigo)}`);
+    const safeUrl = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    return (
+        '<p class="chip-dosier-origen-wrap">' +
+        '<span class="chip-dosier-origen" title="Incidencia correctiva generada desde dosier">Desde dosier</span> ' +
+        `<a class="chip-dosier-origen-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${codigo}</a>` +
+        '</p>'
+    );
+}
+
 function showAssignedIncidenceModal(incidence) {
     _lastAssignedIncidencePayload = incidence;
     if (!elements.assignedIncidenceModal || !elements.assignedIncidenceBody) return;
@@ -372,6 +386,7 @@ function showAssignedIncidenceModal(incidence) {
     };
     const lines = [];
     lines.push(`<p><strong>Nº</strong> ${esc(incidence.documentNo)}</p>`);
+    lines.push(dosierOrigenChipHtml(incidence));
     if (incidence.state) lines.push(`<p><strong>Estado</strong> ${esc(incidence.state)}</p>`);
     lines.push(`<p><strong>Recurso</strong> ${esc(incidence.resource)}</p>`);
     if (incidence.resourceName) {

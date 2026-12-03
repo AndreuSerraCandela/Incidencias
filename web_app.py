@@ -2404,9 +2404,12 @@ def _map_lista_incidencia_row_to_open_api(inc):
             "IncidenceType", "Tipo", "tipo",
         ),
     )
+    dosier_origen = _dosier_origen_from_lista_row(inc)
     return {
         "documentNo": doc_no,
         "resource": recurso,
+        "dosierOrigen": dosier_origen,
+        "urlDosiers": _url_dosiers_para_codigo(dosier_origen) if dosier_origen else "",
         "description": _lista_incidencia_pick_str(
             inc,
             (
@@ -2533,6 +2536,28 @@ def _lista_incidencia_pick_str(inc, keys):
         if v is not None and str(v).strip():
             return str(v).strip()
     return ""
+
+
+def _dosier_origen_from_lista_row(inc):
+    return _lista_incidencia_pick_str(
+        inc,
+        (
+            "Dosier_Origen", "Dosier Origen", "dosierOrigen", "dosier_origen",
+            "DOSIER_ORIGEN", "DosierOrigen",
+        ),
+    )
+
+
+def _dosiers_public_url():
+    base = (os.getenv("DOSIERS_PUBLIC_URL", "https://dosiers.malla.es") or "").rstrip("/")
+    return base or "https://dosiers.malla.es"
+
+
+def _url_dosiers_para_codigo(codigo):
+    codigo = str(codigo or "").strip()
+    if not codigo:
+        return ""
+    return f"{_dosiers_public_url()}/?codigo={quote(codigo)}"
 
 
 def _bc_document_no_from_lista_row(inc):
@@ -2730,10 +2755,13 @@ def get_incidence_for_user_by_document_no(document_no, gtask_user_id):
                 ),
             )
 
+            dosier_origen = _dosier_origen_from_lista_row(inc)
             payload = {
                 "documentNo": row_no or no_requested,
                 "state": estado,
                 "resource": recurso,
+                "dosierOrigen": dosier_origen,
+                "urlDosiers": _url_dosiers_para_codigo(dosier_origen) if dosier_origen else "",
                 "resourceName": resource_name,
                 "address": address,
                 "puntoX": punto_x,
